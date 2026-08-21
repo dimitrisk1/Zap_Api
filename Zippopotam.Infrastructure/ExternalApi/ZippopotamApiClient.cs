@@ -3,6 +3,8 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using Polly.CircuitBreaker;
+using Polly.Timeout;
 using Zippopotam.Application.Interfaces;
 using Zippopotam.Application.Models;
 using Zippopotam.Infrastructure.ExternalApi.DTOs;
@@ -70,9 +72,10 @@ public class ZippopotamApiClient : IPostalCodeProvider
         {
             throw;
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException
+            or TimeoutRejectedException or BrokenCircuitException)
         {
-            _logger.LogWarning(ex, "Failed to fetch postal code {Country}/{Postal} from Zippopotam.", countryCode, postalCode);
+          _logger.LogWarning(ex, "Failed to fetch postal code {Country}/{Postal} from Zippopotam.", countryCode, postalCode);
             return null;
         }
     }
