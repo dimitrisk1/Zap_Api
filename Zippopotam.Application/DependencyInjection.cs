@@ -8,7 +8,13 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
-        services.AddScoped<IPostalCodeService, PostalCodeService>();
+        services.AddSingleton(TimeProvider.System);
+
+        services.AddScoped<PostalCodeService>();
+        services.AddScoped<IPostalCodeService>(sp =>
+            new CachingPostalCodeService(
+                sp.GetRequiredService<IPostalCodeCache>(),
+                sp.GetRequiredService<PostalCodeService>()));
 
         return services;
     }

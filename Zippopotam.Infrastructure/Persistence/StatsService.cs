@@ -30,13 +30,17 @@ public sealed class StatsService : IStatsService
         IReadOnlyList<string>? countryCodes,
         CancellationToken cancellationToken = default)
     {
-        var normalizedCodes = NormalizeCountryCodes(countryCodes);
+        var (sql, parameters) = BuildQuery(countryCodes);
 
         await using var connection = new SqlConnection(_connectionString);
         await connection.OpenAsync(cancellationToken);
 
         await using var command = connection.CreateCommand();
-        command.CommandText = BuildSql(normalizedCodes, command);
+        command.CommandText = sql;
+        foreach (var (name, value) in parameters)
+        {
+            command.Parameters.AddWithValue(name, value);
+        }
 
         var results = new List<CountryStat>();
 
@@ -54,22 +58,27 @@ public sealed class StatsService : IStatsService
         return results;
     }
 
-    private static string BuildSql(IReadOnlyList<string>? normalizedCodes, SqlCommand command)
+    internal static (string Sql, IReadOnlyList<(string Name, string Value)> Parameters) BuildQuery(
+        IReadOnlyList<string>? countryCodes)
     {
+        var normalizedCodes = NormalizeCountryCodes(countryCodes);
+
         if (normalizedCodes is null || normalizedCodes.Count == 0)
         {
-            return $"{BaseSql}\nGROUP BY c.Id, c.Name\nORDER BY c.Name;";
+            return ($"{BaseSql}\nGROUP BY c.Id, c.Name\nORDER BY c.Name;", Array.Empty<(string, string)>());
         }
 
+        var parameters = new (string Name, string Value)[normalizedCodes.Count];
         var placeholders = new string[normalizedCodes.Count];
         for (var i = 0; i < normalizedCodes.Count; i++)
         {
             var parameterName = $"@code{i}";
             placeholders[i] = parameterName;
-            command.Parameters.AddWithValue(parameterName, normalizedCodes[i]);
+            parameters[i] = (parameterName, normalizedCodes[i]);
         }
 
-        return $"{BaseSql}\nWHERE c.TwoLetterCode IN ({string.Join(", ", placeholders)})\nGROUP BY c.Id, c.Name\nORDER BY c.Name;";
+        var sql = $"{BaseSql}\nWHERE c.TwoLetterCode IN ({string.Join(", ", placeholders)})\nGROUP BY c.Id, c.Name\nORDER BY c.Name;";
+        return (sql, parameters);
     }
 
     private static List<string>? NormalizeCountryCodes(IReadOnlyList<string>? countryCodes)

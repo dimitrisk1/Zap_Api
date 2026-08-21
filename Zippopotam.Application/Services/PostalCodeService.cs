@@ -1,5 +1,3 @@
-
-
 namespace Zippopotam.Application.Services;
 
 using Zippopotam.Domain.Entities;
@@ -7,22 +5,22 @@ using Zippopotam.Application.Models;
 using Zippopotam.Application.Interfaces;
 
 /// <summary>
-///
-/// </summary>
+/// 
++/// </summary>
 public class PostalCodeService : IPostalCodeService
 {
-    private readonly IPostalCodeCache _cache;
     private readonly IPostalCodeProvider _provider;
     private readonly IPostalCodeRepository _repository;
+    private readonly TimeProvider _timeProvider;
 
     public PostalCodeService(
-        IPostalCodeCache cache,
         IPostalCodeProvider provider,
-        IPostalCodeRepository repository)
+        IPostalCodeRepository repository,
+        TimeProvider timeProvider)
     {
-        _cache = cache;
         _provider = provider;
         _repository = repository;
+        _timeProvider = timeProvider;
     }
 
     public async Task<PostalCodeResult?> ResolveAsync(string countryCode, string postalCode, CancellationToken cancellationToken = default)
@@ -30,39 +28,29 @@ public class PostalCodeService : IPostalCodeService
         countryCode = countryCode.Trim().ToUpperInvariant();
         postalCode = postalCode.Trim();
 
-        if (_cache.TryGet(countryCode, postalCode, out var cached))
-        {
-            return cached;
-        }
-
         var stored = await _repository.GetAsync(countryCode, postalCode, cancellationToken);
         if (stored is not null)
         {
-            var storedResult = MapToResult(countryCode, stored.Country?.Name ?? string.Empty, stored);
-            _cache.Set(countryCode, postalCode, storedResult);
-            return storedResult;
+            return MapToResult(countryCode, stored.Country?.Name ?? string.Empty, stored);
         }
 
         var external = await _provider.GetAsync(countryCode, postalCode, cancellationToken);
         if (external is null)
         {
-            _cache.SetNotFound(countryCode, postalCode);
             return null;
         }
 
         var country = await _repository.GetOrCreateCountryAsync(countryCode, external.CountryName, cancellationToken);
 
-        var entity = MapToEntity(country.Id, postalCode, external);
+        var entity = MapToEntity(country.Id, postalCode, external, _timeProvider);
         var persisted = await _repository.UpsertAsync(entity, cancellationToken);
 
-        var result = MapToResult(countryCode, country.Name, persisted);
-        _cache.Set(countryCode, postalCode, result);
-        return result;
+        return MapToResult(countryCode, country.Name, persisted);
     }
 
-    internal static PostalCode MapToEntity(int countryId, string postalCode, ExternalPostalCode external)
+    internal static PostalCode MapToEntity(int countryId, string postalCode, ExternalPostalCode external, TimeProvider timeProvider)
     {
-        var now = DateTime.UtcNow;
+        var now = timeProvider.GetUtcNow().UtcDateTime;
 
         return new PostalCode
         {
@@ -83,9 +71,9 @@ public class PostalCodeService : IPostalCodeService
             countryCode,
             countryName,
             entity.Code,
+            entity.PlaceName,
             entity.State,
             entity.Latitude,
-            entity.PlaceName,
             entity.Longitude);
     }
 }

@@ -17,11 +17,16 @@ public class PostalCodeRefreshService : BackgroundService
 
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<PostalCodeRefreshService> _logger;
+    private readonly TimeProvider _timeProvider;
 
-    public PostalCodeRefreshService(IServiceScopeFactory scopeFactory, ILogger<PostalCodeRefreshService> logger)
+    public PostalCodeRefreshService(
+        IServiceScopeFactory scopeFactory,
+        ILogger<PostalCodeRefreshService> logger,
+        TimeProvider timeProvider)
     {
         _scopeFactory = scopeFactory;
         _logger = logger;
+        _timeProvider = timeProvider;
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -81,7 +86,7 @@ public class PostalCodeRefreshService : BackgroundService
                     continue;
                 }
 
-                if (ApplyChangesIfDifferent(entity, external))
+                if (ApplyChangesIfDifferent(entity, external, _timeProvider))
                 {
                     updatedCount++;
                     cache.Remove(countryCode, entity.Code);
@@ -103,7 +108,7 @@ public class PostalCodeRefreshService : BackgroundService
         }
     }
 
-    private static bool ApplyChangesIfDifferent(PostalCode entity, ExternalPostalCode external)
+    internal static bool ApplyChangesIfDifferent(PostalCode entity, ExternalPostalCode external, TimeProvider timeProvider)
     {
         var changed = entity.PlaceName != external.PlaceName
             || entity.State != external.State
@@ -119,7 +124,7 @@ public class PostalCodeRefreshService : BackgroundService
         entity.State = external.State;
         entity.Latitude = external.Latitude;
         entity.Longitude = external.Longitude;
-        entity.UpdatedAt = DateTime.UtcNow;
+        entity.UpdatedAt = timeProvider.GetUtcNow().UtcDateTime;
         return true;
     }
 }
