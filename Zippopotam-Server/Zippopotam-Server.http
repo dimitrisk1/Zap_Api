@@ -1,0 +1,6 @@
+@Zippopotam_Server_HostAddress = http://localhost:5015
+
+GET {{Zippopotam_Server_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

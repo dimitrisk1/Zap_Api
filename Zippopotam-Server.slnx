@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="Zippopotam.Domain/Zippopotam.Domain.csproj" />
+  <Project Path="Zippopotam.Application/Zippopotam.Application.csproj" />
+  <Project Path="Zippopotam.Infrastructure/Zippopotam.Infrastructure.csproj" />
+  <Project Path="Zippopotam-Server/Zippopotam-Server.csproj" />
+  <Project Path="Zippopotam-Server.Tests/Zippopotam-Server.Tests.csproj" />
+</Solution>
