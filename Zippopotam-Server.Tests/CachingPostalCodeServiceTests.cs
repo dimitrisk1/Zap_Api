@@ -1,5 +1,6 @@
 using Moq;
 using Xunit;
+using Zippopotam.Application.Exceptions;
 using Zippopotam.Application.Interfaces;
 using Zippopotam.Application.Models;
 using Zippopotam.Application.Services;
@@ -56,6 +57,20 @@ public class CachingPostalCodeServiceTests
 
         Assert.Null(result);
         _cache.Verify(c => c.SetNotFound("US", "00000"), Times.Once);
+        _cache.Verify(c => c.Set(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<PostalCodeResult>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task ResolveAsync_WhenInnerServiceThrowsProviderUnavailable_ReturnsNullWithoutCaching()
+    {
+        SetupCacheMiss("US", "90210");
+        _inner.Setup(i => i.ResolveAsync("US", "90210", It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new PostalCodeProviderUnavailableException("boom", new HttpRequestException()));
+
+        var result = await _sut.ResolveAsync("US", "90210");
+
+        Assert.Null(result);
+        _cache.Verify(c => c.SetNotFound(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
         _cache.Verify(c => c.Set(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<PostalCodeResult>()), Times.Never);
     }
 

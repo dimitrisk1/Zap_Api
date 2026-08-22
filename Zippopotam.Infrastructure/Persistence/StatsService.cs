@@ -1,5 +1,6 @@
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Configuration;
+using Zippopotam.Application;
 using Zippopotam.Application.Interfaces;
 using Zippopotam.Application.Models;
 
@@ -61,7 +62,7 @@ public sealed class StatsService : IStatsService
     internal static (string Sql, IReadOnlyList<(string Name, string Value)> Parameters) BuildQuery(
         IReadOnlyList<string>? countryCodes)
     {
-        var normalizedCodes = NormalizeCountryCodes(countryCodes);
+        var normalizedCodes = CountryCodes.NormalizeMany(countryCodes);
 
         if (normalizedCodes is null || normalizedCodes.Count == 0)
         {
@@ -79,21 +80,5 @@ public sealed class StatsService : IStatsService
 
         var sql = $"{BaseSql}\nWHERE c.TwoLetterCode IN ({string.Join(", ", placeholders)})\nGROUP BY c.Id, c.Name\nORDER BY c.Name;";
         return (sql, parameters);
-    }
-
-    private static List<string>? NormalizeCountryCodes(IReadOnlyList<string>? countryCodes)
-    {
-        if (countryCodes is null || countryCodes.Count == 0)
-        {
-            return null;
-        }
-
-        var normalized = countryCodes
-            .Where(c => !string.IsNullOrWhiteSpace(c))
-            .Select(c => c.Trim().ToUpperInvariant())
-            .Distinct()
-            .ToList();
-
-        return normalized.Count > 0 ? normalized : null;
     }
 }

@@ -25,7 +25,7 @@ public class PostalCodeService : IPostalCodeService
 
     public async Task<PostalCodeResult?> ResolveAsync(string countryCode, string postalCode, CancellationToken cancellationToken = default)
     {
-        countryCode = countryCode.Trim().ToUpperInvariant();
+        countryCode = CountryCodes.Normalize(countryCode);
         postalCode = postalCode.Trim();
 
         var stored = await _repository.GetAsync(countryCode, postalCode, cancellationToken);

@@ -1,10 +1,11 @@
 namespace Zippopotam.Application.Services;
 
+using Zippopotam.Application.Exceptions;
 using Zippopotam.Application.Interfaces;
 using Zippopotam.Application.Models;
 
 /// <summary>
-///
+/// 
 /// </summary>
 public class CachingPostalCodeService : IPostalCodeService
 {
@@ -19,7 +20,7 @@ public class CachingPostalCodeService : IPostalCodeService
 
     public async Task<PostalCodeResult?> ResolveAsync(string countryCode, string postalCode, CancellationToken cancellationToken = default)
     {
-        countryCode = countryCode.Trim().ToUpperInvariant();
+        countryCode = CountryCodes.Normalize(countryCode);
         postalCode = postalCode.Trim();
 
         if (_cache.TryGet(countryCode, postalCode, out var cached))
@@ -27,7 +28,15 @@ public class CachingPostalCodeService : IPostalCodeService
             return cached;
         }
 
-        var result = await _inner.ResolveAsync(countryCode, postalCode, cancellationToken);
+        PostalCodeResult? result;
+        try
+        {
+            result = await _inner.ResolveAsync(countryCode, postalCode, cancellationToken);
+        }
+        catch (PostalCodeProviderUnavailableException)
+        {
+            return null;
+        }
 
         if (result is null)
         {

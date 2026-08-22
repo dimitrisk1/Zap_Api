@@ -5,6 +5,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Polly.CircuitBreaker;
 using Polly.Timeout;
+using Zippopotam.Application.Exceptions;
 using Zippopotam.Application.Interfaces;
 using Zippopotam.Application.Models;
 using Zippopotam.Infrastructure.ExternalApi.DTOs;
@@ -12,7 +13,7 @@ using Zippopotam.Infrastructure.ExternalApi.DTOs;
 namespace Zippopotam.Infrastructure.ExternalApi;
 
 /// <summary>
-/// Typed HttpClient wrapper for the Zippopotam.us public API, mapped to a domain model.
+///
 /// </summary>
 public class ZippopotamApiClient : IPostalCodeProvider
 {
@@ -75,8 +76,9 @@ public class ZippopotamApiClient : IPostalCodeProvider
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException
             or TimeoutRejectedException or BrokenCircuitException)
         {
-          _logger.LogWarning(ex, "Failed to fetch postal code {Country}/{Postal} from Zippopotam.", countryCode, postalCode);
-            return null;
+            _logger.LogWarning(ex, "Failed to fetch postal code {Country}/{Postal} from Zippopotam.", countryCode, postalCode);
+            throw new PostalCodeProviderUnavailableException(
+                $"Zippopotam provider was unavailable while resolving {countryCode}/{postalCode}.", ex);
         }
     }
 

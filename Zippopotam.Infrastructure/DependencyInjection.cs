@@ -27,11 +27,10 @@ public static class DependencyInjection
             client.Timeout = TimeSpan.FromSeconds(10);
         }).AddStandardResilienceHandler(options =>
         {
-
             options.AttemptTimeout.Timeout = TimeSpan.FromSeconds(3);
-            options.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(8);
+            options.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(10);
             options.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(10);
-            options.Retry.MaxRetryAttempts = 2;
+            options.Retry.MaxRetryAttempts = 1;
         });
 
         services.AddScoped<IPostalCodeRepository, PostalCodeRepository>();
